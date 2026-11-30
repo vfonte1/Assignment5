@@ -1,0 +1,120 @@
+---
+title: "Assm5 Fonte"
+author: "Vincent Fonte"
+date: "2026-11-30"
+output: html_document
+# normalize# removing cereal with no datasum(is.na(cereals))
+#cleaning dats wh missing data
+
+```{r}
+cereals <- read.csv("Cereals.csv")
+
+cereals<- na.omit(cereals)
+dim(cereals)
+sum(is.na((cereals)))
+#Cereals name
+cerealname<- cereals$name
+
+
+numericdata<- cereals[ , sapply(cereals,is.numeric)]
+
+names(numericdata)
+head(numericdata)
+
+
+
+scaledate<- scale(numericdata)
+```
+
+
+#calculate dist
+```{r}
+distdata<- dist( scaledate, method = "euclidean"
+                 )
+```
+
+
+#first 5 
+```{r}
+as.matrix(distdata)[1:5, 1:5]
+library(cluster)
+agnes1<- agnes(scaledate, metric= "euclidean", method = "single")
+agnes1
+agnes2<- agnes(scaledate, metric= "euclidean", method = "complete")
+agnes3<- agnes(scaledate, metric= "euclidean", method = "average")
+agnes4<- agnes(scaledate, metric= "euclidean", method = "ward")
+agnes1
+agnes2
+agnes3
+agnes4
+```
+
+
+
+# the best method is so far with ward 0.9046042  as it has the highest coeffiecent, average has .0.7766075 , complete
+# 0.8353712  and single  0.6067859 
+```{r}
+par(mfrow = c(2,2))
+plot(as.hclust(agnes1), main = "single link")
+plot(as.hclust(agnes2), main = "comp link")
+plot(as.hclust(agnes3), main = "avg link")
+plot(as.hclust(agnes4), main = "ward link")
+
+wardtree<- as.hclust(agnes4)
+library(cluster)
+for (k in 2:6) {
+  groups<- cutree(wardtree, k=k)
+              sil<- silhouette(groups, dist(scaledate))
+              cat("Clusters:", k,
+                  "Average silhouette:", round(mean(sil[, 3]), 3), "\n")
+  }
+```
+
+
+# of cluster based on the results  cluster 6 is the best at .261. THe rest were 2=.201, 3=.189, 4=.224,avg=.258, avg 6=.261
+
+```{r}
+n <- nrow(scaledate)
+cerealcluster<-cutree(wardtree, k =6)
+table(cerealcluster)
+idxA<-sample(1:n, floor(n/2))
+idxb<-setdiff(1:n, idxA)
+
+A<- scaledate[idxA, ]
+B<- scaledate[idxb, ]
+adnesa<-agnes(A, metric="euclidean", method = "ward")
+labelsa<-cutree(as.hclust(adnesa), k=6)
+table(labelsa)
+
+centriod<- aggregate(A, by = list(cluster = labelsa), FUN = mean)
+centriod
+
+B_ass <- apply(B, 1, function(x) {
+  dist <- apply(centriod[, -1], 1, function(y) {
+    sqrt(sum((x - y)^2)) })
+  which.min(dist)})
+table(B_ass)
+Fulb<-cerealcluster[idxb]
+table(Predicted = B_ass, Fulldata = Fulb)
+library(mclust)
+adjustedRandIndex(
+  as.integer(B_ass),
+  as.integer(Fulb)
+)
+```
+
+
+
+# the largest clusters were 3 and 5 and 21. Cluster 1 was smallest. THe rand was .6106 this showes that there is moderat clustering on A. THis suggest everything was consistent
+```{r}
+healthsum<- aggregate(
+  cereals[, c("calories", "protein", "fat", "sodium", "fiber", "sugars", "potass")],
+  by= list(cluster = cerealcluster),
+  FUN = mean
+)
+print(healthsum)
+```
+
+# Cluster 1 is best fot healthy as lowest calories at 63.3 and low fats at .66 and high fiber AND CLUSTER 5 because low sugar and fat.
+# yes the data should be normilized data as things can in different measurment variables like calories grams etc. Without normilizinf it it allows data that can have larger values take over a choice even thought they dont mean more. FOr choising healthy ceral I would use the label to look at calories and nutrition facts.
+
